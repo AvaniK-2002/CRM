@@ -262,7 +262,7 @@ export default function ContactDetailsPage() {
                     <DollarSign className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                     <h3 className="font-medium">No opportunities yet</h3>
                     <p className="text-sm text-muted-foreground">
-                      This contact hasn't been associated with any opportunities yet.
+                      This contact hasnt been associated with any opportunities yet.
                     </p>
                   </div>
                 </CardContent>

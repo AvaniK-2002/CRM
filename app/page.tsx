@@ -1,66 +1,43 @@
 'use client';
 
+import { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { useCRMStore } from '@/lib/store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
 import { 
-  DollarSign, 
-  Target, 
-  TrendingUp, 
-  TrendingDown, 
-  Calendar, 
-  Users,
-  Activity,
+  CheckCircle, 
+  AlertCircle, 
+  XCircle, 
   Eye,
+  TrendingUp,
   Clock,
-  ArrowUpRight,
-  ArrowDownRight,
-  Zap,
-  Star,
-  RefreshCw,
-  AlertCircle,
-  CheckCircle,
-  XCircle,
-  Filter,
-  Search,
-  Bell
+  Target,
+  Users,
+  Activity
 } from 'lucide-react';
-import { 
-  BarChart, 
-  Bar, 
-  PieChart, 
-  Pie, 
-  Cell, 
-  ResponsiveContainer, 
-  XAxis, 
-  YAxis, 
-  Tooltip,
-  LineChart,
-  Line,
-  Area,
-  AreaChart,
-  RadialBarChart,
-  RadialBar
-} from 'recharts';
-import { format, subDays, addDays, isToday, isTomorrow, isPast } from 'date-fns';
-import { useEffect, useState, useMemo } from 'react';
+import { format, addDays } from 'date-fns';
+
+import { DashboardHeader } from '@/components/dashboard/dashboard-header';
+import { KPICards } from '@/components/dashboard/kpi-cards';
+import { ChartsSection, SectorChart } from '@/components/dashboard/charts-section';
+import { TodaysOverview, LeadsSummary } from '@/components/dashboard/todays-overview';
+import { WidgetsSection, FoodTravelExpenses, PipelineStageDistribution } from '@/components/dashboard/widgets-section';
+import { ScheduleSection } from '@/components/dashboard/schedule-section';
+import { QuickViewPanels } from '@/components/dashboard/quick-view-panels';
 
 export default function Dashboard() {
+  const router = useRouter();
   const opportunities = useCRMStore((state) => state.opportunities);
   const activities = useCRMStore((state) => state.activities);
   const expenses = useCRMStore((state) => state.expenses);
   const contacts = useCRMStore((state) => state.contacts);
   const companies = useCRMStore((state) => state.companies);
   const subscribeToRealtime = useCRMStore((state) => state.subscribeToRealtime);
-  const loading = useCRMStore((state) => state.loading);
 
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [animateCards, setAnimateCards] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [selectedTimeframe, setSelectedTimeframe] = useState('30d');
   const [notifications, setNotifications] = useState(0);
 
   useEffect(() => {
@@ -71,7 +48,7 @@ export default function Dashboard() {
     // Trigger card animations
     const timer = setTimeout(() => setAnimateCards(true), 100);
     return () => clearTimeout(timer);
-  }, []);
+  }, [subscribeToRealtime]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -182,23 +159,9 @@ export default function Dashboard() {
     }));
   }, [opportunities]);
 
-  // Enhanced activity data
-  const { todaysActivities, upcomingFollowups, overdueActivities, recentActivities } = useMemo(() => {
-    const now = new Date();
-    
-    const todaysActivities = activities
-      .filter(a => isToday(new Date(a.start_time)))
-      .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
-      
-    const upcomingFollowups = activities
-      .filter(a => a.status === 'scheduled' && new Date(a.start_time) > now)
-      .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
-      
-    const overdueActivities = activities
-      .filter(a => a.status === 'scheduled' && isPast(new Date(a.start_time)))
-      .slice(0, 5);
-      
-    const recentActivities = activities
+  // Recent activities data
+  const recentActivities = useMemo(() => {
+    return activities
       .filter(a => a.status === 'completed')
       .sort((a, b) => {
         const aTime = new Date(b.updated_at || b.created_at || Date.now()).getTime();
@@ -206,13 +169,6 @@ export default function Dashboard() {
         return aTime - bTime;
       })
       .slice(0, 5);
-
-    return {
-      todaysActivities,
-      upcomingFollowups,
-      overdueActivities,
-      recentActivities
-    };
   }, [activities]);
 
   // Performance insights
@@ -229,54 +185,36 @@ export default function Dashboard() {
       insights.push({ type: 'success', message: 'Healthy profit margins detected.', icon: TrendingUp });
     }
     
+    const overdueActivities = activities.filter(a => a.status === 'scheduled' && new Date(a.start_time) < new Date());
     if (overdueActivities.length > 0) {
       insights.push({ type: 'error', message: `${overdueActivities.length} overdue activities need attention.`, icon: XCircle });
     }
     
     return insights;
-  }, [metrics.winRate, metrics.profitMargin, overdueActivities.length]);
+  }, [metrics.winRate, metrics.profitMargin, activities]);
 
-  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#84cc16'];
+  // Navigation handlers
+  const handleNavigateToLeads = () => {
+    router.push('/opportunities?status=lead');
+  };
+
+  const handleNavigateToContacts = () => {
+    router.push('/contacts');
+  };
+
+  const handleNavigateToOpportunities = () => {
+    router.push('/opportunities');
+  };
 
   return (
     <div className="space-y-6 p-4 sm:p-6">
-      {/* Enhanced Header */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-        <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl flex items-center justify-center">
-              <Activity className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                Dashboard
-              </h1>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                <span>Live updates active</span>
-                <span>•</span>
-                <span>Last updated: {format(lastUpdated, 'MMM dd, HH:mm')}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Bell className="h-4 w-4" />
-            <span>{notifications} notifications</span>
-          </div>
-          <Button 
-            onClick={handleRefresh} 
-            disabled={refreshing}
-            className="flex items-center gap-2"
-            variant="outline"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
-      </div>
+      {/* Header */}
+      <DashboardHeader
+        lastUpdated={lastUpdated}
+        refreshing={refreshing}
+        notifications={notifications}
+        onRefresh={handleRefresh}
+      />
 
       {/* Insights Banner */}
       {insights.length > 0 && (
@@ -308,310 +246,59 @@ export default function Dashboard() {
         </Card>
       )}
 
-      {/* Key Performance Indicators */}
-      <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className={`transition-all duration-700 hover:shadow-lg hover:scale-[1.02] ${animateCards ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-            <div className="p-2 bg-gradient-to-r from-green-400 to-emerald-500 rounded-full">
-              <DollarSign className="h-4 w-4 text-white" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl sm:text-3xl font-bold text-green-600">
-              ${metrics.totalRevenue.toLocaleString()}
-            </div>
-            <div className="flex items-center gap-2 mt-2">
-              <Badge variant="secondary" className="text-xs bg-green-100 text-green-700">
-                <ArrowUpRight className="h-3 w-3 mr-1" />
-                +12.5%
-              </Badge>
-              <p className="text-xs text-muted-foreground">vs last month</p>
-            </div>
-            <div className="mt-2 text-xs text-muted-foreground">
-              {metrics.wonOpportunities} deals won
-            </div>
-          </CardContent>
-        </Card>
+      {/* KPI Cards */}
+      <KPICards metrics={metrics} animateCards={animateCards} />
 
-        <Card className={`transition-all duration-700 hover:shadow-lg hover:scale-[1.02] ${animateCards ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`} style={{ transitionDelay: '100ms' }}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Win Rate</CardTitle>
-            <div className="p-2 bg-gradient-to-r from-blue-400 to-indigo-500 rounded-full">
-              <Target className="h-4 w-4 text-white" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl sm:text-3xl font-bold text-blue-600">
-              {metrics.winRate.toFixed(1)}%
-            </div>
-            <div className="mt-2">
-              <Progress value={metrics.winRate} className="h-2" />
-              <p className="text-xs text-muted-foreground mt-1">
-                {metrics.wonOpportunities} of {metrics.totalOpportunities} deals won
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={`transition-all duration-700 hover:shadow-lg hover:scale-[1.02] ${animateCards ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`} style={{ transitionDelay: '200ms' }}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Pipeline Value</CardTitle>
-            <div className="p-2 bg-gradient-to-r from-purple-400 to-pink-500 rounded-full">
-              <TrendingUp className="h-4 w-4 text-white" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl sm:text-3xl font-bold text-purple-600">
-              ${metrics.forecastRevenue.toLocaleString()}
-            </div>
-            <div className="flex items-center gap-2 mt-2">
-              <Badge variant="secondary" className="text-xs bg-purple-100 text-purple-700">
-                {metrics.qualifiedOpportunities} active deals
-              </Badge>
-            </div>
-            <div className="mt-2 text-xs text-muted-foreground">
-              Avg: ${(metrics.forecastRevenue / Math.max(metrics.qualifiedOpportunities, 1)).toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={`transition-all duration-700 hover:shadow-lg hover:scale-[1.02] ${animateCards ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`} style={{ transitionDelay: '300ms' }}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Conversion Rate</CardTitle>
-            <div className="p-2 bg-gradient-to-r from-orange-400 to-red-500 rounded-full">
-              <Zap className="h-4 w-4 text-white" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl sm:text-3xl font-bold text-orange-600">
-              {metrics.conversionRate.toFixed(1)}%
-            </div>
-            <div className="mt-2">
-              <Progress value={metrics.conversionRate} className="h-2" />
-              <p className="text-xs text-muted-foreground mt-1">Qualified to won</p>
-            </div>
-            <div className="mt-2 text-xs text-muted-foreground">
-              Avg deal: ${metrics.avgDealSize.toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Today's Overview */}
+      <TodaysOverview
+        activities={activities}
+        opportunities={opportunities}
+        contacts={contacts}
+      />
 
       {/* Charts Section */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Revenue Trend with enhanced styling */}
-        <Card className="transition-all duration-700 hover:shadow-lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="h-5 w-5 text-blue-600" />
-              Revenue Trend & Targets
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={revenueTrendData}>
-                <defs>
-                  <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                  </linearGradient>
-                  <linearGradient id="colorTarget" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ef4444" stopOpacity={0.2}/>
-                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip 
-                  formatter={(value, name) => [`$${Number(value).toLocaleString()}`, name]}
-                  labelStyle={{ color: '#374151' }}
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="revenue" 
-                  stroke="#3b82f6" 
-                  fillOpacity={1} 
-                  fill="url(#colorRevenue)" 
-                  strokeWidth={2}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="target" 
-                  stroke="#ef4444" 
-                  strokeDasharray="5 5"
-                  strokeWidth={2}
-                  dot={{ fill: '#ef4444', strokeWidth: 2, r: 4 }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+      <ChartsSection
+        revenueTrendData={revenueTrendData}
+        pipelineData={pipelineData}
+        sectorData={sectorData}
+      />
 
-        {/* Enhanced Pipeline Funnel */}
-        <Card className="transition-all duration-700 hover:shadow-lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-green-600" />
-              Sales Pipeline
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={pipelineData} layout="horizontal">
-                <XAxis type="number" />
-                <YAxis dataKey="name" type="category" width={80} />
-                <Tooltip 
-                  formatter={(value, name) => [value, name === 'value' ? 'Opportunities' : 'Value']}
-                  labelFormatter={(label) => `Stage: ${label}`}
-                />
-                <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]}>
-                  {pipelineData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-            <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-              {pipelineData.map((stage, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: stage.color }} />
-                  <span className="text-muted-foreground">{stage.name}: {stage.value}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Widgets Section */}
+      <WidgetsSection
+        opportunities={opportunities}
+        expenses={expenses}
+        contacts={contacts}
+        companies={companies}
+      />
 
       {/* Advanced Metrics Section */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Revenue by Sector with enhanced data */}
-        <Card className="transition-all duration-700 hover:shadow-lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Star className="h-5 w-5 text-yellow-600" />
-              Revenue by Sector
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={250}>
-              <PieChart>
-                <Pie
-                  data={sectorData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={(entry) => entry.name.length > 8 ? entry.name.substring(0, 8) + '...' : entry.name}
-                  outerRadius={60}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {sectorData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value) => `$${Number(value).toLocaleString()}`} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="mt-4 space-y-2">
-              {sectorData.slice(0, 3).map((sector, index) => (
-                <div key={index} className="flex justify-between items-center text-xs">
-                  <span className="text-muted-foreground">{sector.name}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">${sector.value.toLocaleString()}</span>
-                    <Badge variant="outline" className="text-xs">
-                      {sector.winRate.toFixed(0)}% win
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Today's Activities with enhanced styling */}
-        <Card className="transition-all duration-700 hover:shadow-lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-blue-600" />
-              Today's Schedule
-              <Badge variant="outline" className="ml-auto">
-                {todaysActivities.length}
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3 max-h-64 overflow-y-auto">
-              {todaysActivities.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <Calendar className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">No activities scheduled for today</p>
-                </div>
-              ) : (
-                todaysActivities.map((activity, index) => (
-                  <div key={activity.id} className={`flex items-start gap-3 rounded-lg border p-3 transition-all duration-300 hover:shadow-sm hover:bg-muted/50 ${animateCards ? 'translate-x-0 opacity-100' : 'translate-x-4 opacity-0'}`} style={{ transitionDelay: `${400 + index * 50}ms` }}>
-                    <div className="mt-1 h-2 w-2 rounded-full bg-blue-500 flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{activity.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {format(new Date(activity.start_time), 'HH:mm')} • {activity.type}
-                      </p>
-                      {activity.contact && (
-                        <p className="text-xs text-muted-foreground truncate">
-                          {activity.contact.first_name} {activity.contact.last_name}
-                        </p>
-                      )}
-                    </div>
-                    <Badge 
-                      variant={activity.status === 'completed' ? 'default' : 'secondary'} 
-                      className="text-xs"
-                    >
-                      {activity.status}
-                    </Badge>
-                  </div>
-                ))
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Enhanced Quick Stats */}
-        <Card className="transition-all duration-700 hover:shadow-lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Eye className="h-5 w-5 text-purple-600" />
-              Performance Metrics
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center p-2 rounded-lg bg-muted/50">
-                <span className="text-sm text-muted-foreground">Avg Deal Size</span>
-                <span className="font-bold text-green-600">${metrics.avgDealSize.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between items-center p-2 rounded-lg bg-muted/50">
-                <span className="text-sm text-muted-foreground">Profit Margin</span>
-                <span className="font-bold text-blue-600">{metrics.profitMargin.toFixed(1)}%</span>
-              </div>
-              <div className="flex justify-between items-center p-2 rounded-lg bg-muted/50">
-                <span className="text-sm text-muted-foreground">Total Contacts</span>
-                <span className="font-bold">{contacts.length}</span>
-              </div>
-              <div className="flex justify-between items-center p-2 rounded-lg bg-muted/50">
-                <span className="text-sm text-muted-foreground">Companies</span>
-                <span className="font-bold">{companies.length}</span>
-              </div>
-              <div className="flex justify-between items-center p-2 rounded-lg bg-muted/50">
-                <span className="text-sm text-muted-foreground">Total Expenses</span>
-                <span className="font-bold text-red-600">${metrics.totalExpenses.toLocaleString()}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Sector Chart */}
+        <SectorChart sectorData={sectorData} />
+        
+        {/* Food & Travel Expenses */}
+        <FoodTravelExpenses expenses={expenses} />
+        
+        {/* Pipeline Stage Distribution */}
+        <PipelineStageDistribution opportunities={opportunities} />
       </div>
 
-      {/* Enhanced Recent Activities & Opportunities */}
+      {/* Schedule Section */}
+      <ScheduleSection activities={activities} />
+
+      {/* Quick View Panels */}
+      <QuickViewPanels
+        contacts={contacts}
+        opportunities={opportunities}
+        onNavigateToLeads={handleNavigateToLeads}
+        onNavigateToContacts={handleNavigateToContacts}
+        onNavigateToOpportunities={handleNavigateToOpportunities}
+      />
+
+      {/* Leads Summary */}
+      <LeadsSummary opportunities={opportunities} />
+
+      {/* Recent Activities & Top Opportunities */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Recent Activities */}
         <Card className="transition-all duration-700 hover:shadow-lg">
@@ -653,7 +340,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* Top Opportunities with enhanced styling */}
+        {/* Top Opportunities */}
         <Card className="transition-all duration-700 hover:shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -705,33 +392,6 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Overdue Activities Alert */}
-      {overdueActivities.length > 0 && (
-        <Card className="border-l-4 border-l-red-500 bg-red-50 dark:bg-red-950/20">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-red-700 dark:text-red-400">
-              <XCircle className="h-5 w-5" />
-              Overdue Activities ({overdueActivities.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {overdueActivities.map((activity) => (
-                <div key={activity.id} className="flex items-center justify-between p-2 rounded bg-red-100 dark:bg-red-900/30">
-                  <div>
-                    <p className="text-sm font-medium">{activity.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Due: {format(new Date(activity.start_time), 'MMM dd, HH:mm')}
-                    </p>
-                  </div>
-                  <Badge variant="destructive">Overdue</Badge>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
