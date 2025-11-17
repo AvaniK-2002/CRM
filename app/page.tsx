@@ -28,11 +28,13 @@ import { QuickViewPanels } from '@/components/dashboard/quick-view-panels';
 
 import { useOpportunities } from '@/hooks/use-opportunities';
 import { useActivities } from '@/hooks/use-activities';
+import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 import { Contact, Company, Expense } from '@/types';
 
 export default function Dashboard() {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const { opportunities, loading: opportunitiesLoading, error: opportunitiesError } = useOpportunities();
   const { activities, loading: activitiesLoading, error: activitiesError } = useActivities();
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -51,6 +53,8 @@ export default function Dashboard() {
 
     async function fetchAdditionalData() {
       try {
+        console.log('Fetching dashboard data for user:', user?.email);
+        
         // Fetch expenses
         const { data: expensesData } = await supabase
           .from('expenses')
@@ -78,6 +82,7 @@ export default function Dashboard() {
           setCompanies(companiesData || []);
           setLastUpdated(new Date());
           setLoading(false);
+          console.log('Dashboard data loaded successfully');
         }
       } catch (error) {
         console.error('Error fetching additional data:', error);
@@ -87,7 +92,10 @@ export default function Dashboard() {
       }
     }
 
-    fetchAdditionalData();
+    // Only fetch data when user is authenticated and auth is not loading
+    if (user && !authLoading) {
+      fetchAdditionalData();
+    }
 
     // Set up real-time subscriptions
     const expensesSubscription = supabase
@@ -325,9 +333,30 @@ export default function Dashboard() {
     router.push('/opportunities');
   };
 
-  // Show dashboard immediately after authentication - data loads in background
-  // This ensures immediate redirect after successful login
+  // Show dashboard only when auth is ready and initialized
+  // This prevents blank pages after login/signup
   const hasCriticalError = opportunitiesError || activitiesError;
+  
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+  
+  if (!user) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <p className="text-gray-600">Redirecting to login...</p>
+        </div>
+      </div>
+    );
+  }
   
   if (hasCriticalError) {
     return (

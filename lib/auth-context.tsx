@@ -27,10 +27,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data: { session }, error } = await supabase.auth.getSession();
       if (error) {
         console.error('Error getting session:', error);
+        setSession(null);
+        setUser(null);
       } else {
         setSession(session);
         setUser(session?.user ?? null);
       }
+      // Always set loading to false after checking session
       setLoading(false);
     };
 
@@ -39,10 +42,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        console.log('Auth state changed:', event, session?.user?.email);
+        console.log('Auth state changed:', event, session?.user?.email, 'User ID:', session?.user?.id);
         setSession(session);
         setUser(session?.user ?? null);
+        
+        // Set loading to false for all auth events to ensure smooth transitions
         setLoading(false);
+        
+        // Additional logging for debugging
+        if (event === 'SIGNED_IN') {
+          console.log('User successfully signed in:', session?.user?.email);
+        } else if (event === 'SIGNED_OUT') {
+          console.log('User signed out');
+        } else if (event === 'TOKEN_REFRESHED') {
+          console.log('Token refreshed for:', session?.user?.email);
+        }
       }
     );
 
@@ -61,12 +75,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signUp = async (email: string, password: string) => {
-    setLoading(true);
     const { error } = await supabase.auth.signUp({
       email,
       password,
     });
-    setLoading(false);
+    
+    console.log('SignUp attempt:', { email, error: error?.message });
+    
     return { error };
   };
 

@@ -2,7 +2,7 @@
 
 import { useAuth } from '@/lib/auth-context';
 import { useRouter, usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Header } from '@/components/layout/header';
 
@@ -14,17 +14,24 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  
+  // Mobile menu state management
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
+    console.log('AuthLayout - Auth state change:', { user: user?.email, loading, pathname });
+    
     // Optimized auth state handling - immediate redirect for authenticated users
     if (!user && !pathname.startsWith('/auth/login') && !pathname.startsWith('/auth/signup')) {
       // Only redirect if we're sure the user is not authenticated AND not currently loading
       if (!loading) {
+        console.log('Redirecting to login - no user found');
         router.push('/auth/login');
       }
     }
     // If authenticated and on auth pages, redirect to dashboard immediately
     else if (user && (pathname.startsWith('/auth/login') || pathname.startsWith('/auth/signup'))) {
+      console.log('User authenticated, redirecting to dashboard');
       router.push('/');
     }
   }, [user, loading, pathname, router]);
@@ -45,9 +52,14 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
   if (user) {
     return (
       <div className="flex h-screen overflow-hidden">
-        <Sidebar />
+        <Sidebar
+          mobileMenuOpen={mobileMenuOpen}
+          onMobileMenuChange={setMobileMenuOpen}
+        />
         <div className="flex flex-1 flex-col overflow-hidden">
-          <Header />
+          <Header
+            onMenuClick={() => setMobileMenuOpen(true)}
+          />
           <main className="flex-1 overflow-auto bg-background p-6">
             {children}
           </main>

@@ -32,8 +32,11 @@ export default function LoginPage() {
         setError(error.message);
         setIsLoading(false);
       } else {
-        // Immediate redirect - let auth state change handle the rest
+        // Immediate redirect with page refresh to ensure clean state
         router.push('/');
+        setTimeout(() => {
+          window.location.reload();
+        }, 500);
       }
     } catch (err) {
       setError('An unexpected error occurred');

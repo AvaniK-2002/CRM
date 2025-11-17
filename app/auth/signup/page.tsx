@@ -63,8 +63,11 @@ export default function SignupPage() {
             router.push('/auth/login');
           }, 2000);
         } else {
-          // If sign in succeeds, redirect to dashboard
+          // If sign in succeeds, redirect to dashboard with refresh to ensure clean state
           router.push('/');
+          setTimeout(() => {
+            window.location.reload();
+          }, 500);
         }
       }
     } catch (err) {
