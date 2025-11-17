@@ -64,6 +64,10 @@ export interface Opportunity {
   owner?: string;
   description?: string;
   competitors?: Competitor[];
+  status_remarks?: string;
+  forecast?: 'omitted' | 'in-pipeline' | 'bestcase' | 'commit' | 'closed';
+  stage?: 'lead' | 'meet_contact' | 'meet_present' | 'not_responding';
+  importance?: 1 | 2 | 3;
   created_at?: string;
   updated_at?: string;
   company?: Company;

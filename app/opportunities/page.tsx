@@ -97,6 +97,9 @@ export default function OpportunitiesPage() {
                 <TableHead>Opportunity Name</TableHead>
                 <TableHead>Amount</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Forecast</TableHead>
+                <TableHead>Stage</TableHead>
+                <TableHead>Importance</TableHead>
                 <TableHead>Priority</TableHead>
                 <TableHead>Close Date</TableHead>
                 <TableHead>Actions</TableHead>
@@ -108,6 +111,16 @@ export default function OpportunitiesPage() {
                   <TableCell>{opportunity.title}</TableCell>
                   <TableCell>₹{Number(opportunity.amount).toLocaleString()}</TableCell>
                   <TableCell>{opportunity.status}</TableCell>
+                  <TableCell>{opportunity.forecast || '-'}</TableCell>
+                  <TableCell>
+                    {opportunity.stage === 'meet_contact' ? 'Meet/Contact' :
+                     opportunity.stage === 'meet_present' ? 'Meet & Present' :
+                     opportunity.stage === 'not_responding' ? 'Not Responding' :
+                     opportunity.stage || '-'}
+                  </TableCell>
+                  <TableCell>
+                    {opportunity.importance ? `${opportunity.importance}` : '-'}
+                  </TableCell>
                   <TableCell>{opportunity.priority}</TableCell>
                   <TableCell>{opportunity.close_date || '-'}</TableCell>
                   <TableCell>
@@ -132,7 +145,7 @@ export default function OpportunitiesPage() {
               ))}
               {opportunities.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center text-muted-foreground">
                     No opportunities found. Add your first opportunity.
                   </TableCell>
                 </TableRow>
