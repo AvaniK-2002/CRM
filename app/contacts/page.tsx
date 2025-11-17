@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useCRMStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Plus, Search, Filter, X, Upload } from 'lucide-react';
-import { ContactDialog } from '@/components/contacts/contact-dialog';
 import { ContactTable } from '@/components/contacts/contact-table';
 import { ContactImportDialog } from '@/components/contacts/contact-import-dialog';
 import { supabase } from '@/lib/supabase';
@@ -14,8 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 
 export default function ContactsPage() {
+  const router = useRouter();
   const [search, setSearch] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
@@ -141,7 +141,7 @@ export default function ContactsPage() {
             Import Contacts
           </Button>
           <Button 
-            onClick={() => setDialogOpen(true)}
+            onClick={() => router.push('/contacts/add')}
             className="w-full sm:w-auto"
           >
             <Plus className="mr-2 h-4 w-4" />
@@ -278,7 +278,6 @@ export default function ContactsPage() {
 
       <ContactTable contacts={filteredContacts} />
 
-      <ContactDialog open={dialogOpen} onOpenChange={setDialogOpen} />
       <ContactImportDialog open={importDialogOpen} onOpenChange={setImportDialogOpen} />
     </div>
   );

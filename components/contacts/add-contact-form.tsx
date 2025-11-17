@@ -117,7 +117,7 @@ export function AddContactForm({
                   <User className="h-5 w-5" />
                   Basic Information
                 </CardTitle>
-                <CardDescription>Enter the contact's personal details</CardDescription>
+                <CardDescription>Enter the contact personal details</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

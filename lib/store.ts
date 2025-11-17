@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { supabase } from './supabase';
-import type { Contact, Company, Opportunity, Activity, Expense, Settings } from '@/types';
+import type { Contact, Company, Opportunity, Activity, Expense, Settings, Lead } from '@/types';
 
 interface CRMStore {
   contacts: Contact[];
@@ -11,6 +11,13 @@ interface CRMStore {
   settings: Settings | null;
   loading: boolean;
   subscriptions: Record<string, any>; // Store subscription objects for cleanup
+
+  // LEADS
+  leads: Lead[];
+  fetchLeads: () => Promise<void>;
+  addLead: (lead: Omit<Lead, 'id' | 'created_at' | 'updated_at'>) => Promise<void>;
+  updateLead: (id: string, lead: Partial<Lead>) => Promise<void>;
+  deleteLead: (id: string) => Promise<void>;
 
   fetchContacts: () => Promise<void>;
   fetchCompanies: () => Promise<void>;
@@ -45,7 +52,7 @@ interface CRMStore {
 
   updateSettings: (settings: Partial<Settings>) => Promise<void>;
 
-  importData: (data: { contacts?: Contact[]; companies?: Company[]; opportunities?: Opportunity[] }) => Promise<void>;
+  importData: (data: { contacts?: Contact[]; companies?: Company[]; opportunities?: Opportunity[]; leads?: Lead[] }) => Promise<void>;
 }
 
 // Dummy companies for testing when database is not available
@@ -249,6 +256,46 @@ export const useCRMStore = create<CRMStore>((set, get) => ({
   settings: null,
   loading: false,
   subscriptions: {},
+
+  // --------------------------
+  // LEADS LOGIC (LOCAL STORAGE)
+  // --------------------------
+
+  leads: [],
+
+  fetchLeads: async () => {
+    // Load from localStorage
+    const stored = localStorage.getItem('leads');
+    if (stored) {
+      set({ leads: JSON.parse(stored) });
+    }
+  },
+
+  addLead: async (lead) => {
+    const newLead = {
+      ...lead,
+      id: Date.now().toString(),
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const leads = [...get().leads, newLead];
+    set({ leads });
+    localStorage.setItem('leads', JSON.stringify(leads));
+  },
+
+  updateLead: async (id, updates) => {
+    const leads = get().leads.map((l) =>
+      l.id === id ? { ...l, ...updates, updated_at: new Date().toISOString() } : l
+    );
+    set({ leads });
+    localStorage.setItem('leads', JSON.stringify(leads));
+  },
+
+  deleteLead: async (id) => {
+    const leads = get().leads.filter((l) => l.id !== id);
+    set({ leads });
+    localStorage.setItem('leads', JSON.stringify(leads));
+  },
 
   fetchContacts: async () => {
     try {
@@ -541,18 +588,36 @@ export const useCRMStore = create<CRMStore>((set, get) => ({
 
   addCompany: async (company) => {
     try {
-      const { data } = await supabase.from('companies').insert(company).select().single();
-      if (data) set({ companies: [data, ...get().companies] });
-    } catch (error) {
-      console.error('Error adding company:', error);
-      // Add to local state if database fails
+      // Optimistically update the UI immediately
       const tempCompany: Company = {
         ...company,
         id: 'temp-' + Date.now(),
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       };
+      
+      // Add to local state immediately
       set({ companies: [tempCompany, ...get().companies] });
+      console.log('Company added optimistically:', tempCompany);
+      
+      // Now try to save to database
+      const { data, error } = await supabase.from('companies').insert(company).select().single();
+      
+      if (error) {
+        console.error('Database error adding company:', error);
+        // Remove the optimistic update on error
+        set({ companies: get().companies.filter(c => c.id !== tempCompany.id) });
+        throw error;
+      }
+      
+      if (data) {
+        console.log('Company saved to database successfully:', data);
+        // Replace the optimistic update with real data
+        set({ companies: [data, ...get().companies.filter(c => c.id !== tempCompany.id)] });
+      }
+    } catch (error) {
+      console.error('Error adding company:', error);
+      throw error;
     }
   },
 
@@ -577,19 +642,74 @@ export const useCRMStore = create<CRMStore>((set, get) => ({
 
   addOpportunity: async (opportunity) => {
     try {
-      const { data } = await supabase.from('opportunities').insert(opportunity).select('*, company:companies(*), contact:contacts(*)').single();
-      if (data) set({ opportunities: [data, ...get().opportunities] });
+      // Optimistically update the UI immediately
+      const tempOpportunity: Opportunity = {
+        ...opportunity,
+        id: 'temp-' + Date.now(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        company: opportunity.company_id ? get().companies.find(c => c.id === opportunity.company_id) : undefined,
+        contact: opportunity.contact_id ? get().contacts.find(c => c.id === opportunity.contact_id) : undefined
+      };
+      
+      // Add to local state immediately
+      set({ opportunities: [tempOpportunity, ...get().opportunities] });
+      console.log('Opportunity added optimistically:', tempOpportunity);
+      
+      // Now try to save to database
+      const { data, error } = await supabase.from('opportunities').insert(opportunity).select('*, company:companies(*), contact:contacts(*)').single();
+      
+      if (error) {
+        console.error('Database error adding opportunity:', error);
+        // Remove the optimistic update on error
+        set({ opportunities: get().opportunities.filter(o => o.id !== tempOpportunity.id) });
+        throw error;
+      }
+      
+      if (data) {
+        console.log('Opportunity saved to database successfully:', data);
+        // Replace the optimistic update with real data
+        set({ opportunities: [data, ...get().opportunities.filter(o => o.id !== tempOpportunity.id)] });
+      }
     } catch (error) {
       console.error('Error adding opportunity:', error);
+      throw error;
     }
   },
 
   updateOpportunity: async (id, opportunity) => {
     try {
-      const { data } = await supabase.from('opportunities').update({ ...opportunity, updated_at: new Date().toISOString() }).eq('id', id).select('*, company:companies(*), contact:contacts(*)').single();
-      if (data) set({ opportunities: get().opportunities.map(o => o.id === id ? data : o) });
+      // Optimistically update the UI immediately
+      const existingOpportunity = get().opportunities.find(o => o.id === id);
+      if (existingOpportunity) {
+        const optimisticOpportunity: Opportunity = {
+          ...existingOpportunity,
+          ...opportunity,
+          updated_at: new Date().toISOString()
+        };
+        
+        set({ opportunities: get().opportunities.map(o => o.id === id ? optimisticOpportunity : o) });
+        console.log('Opportunity updated optimistically:', optimisticOpportunity);
+      }
+      
+      // Now try to save to database
+      const { data, error } = await supabase.from('opportunities').update({ ...opportunity, updated_at: new Date().toISOString() }).eq('id', id).select('*, company:companies(*), contact:contacts(*)').single();
+      
+      if (error) {
+        console.error('Database error updating opportunity:', error);
+        // Revert optimistic update on error - refetch from database
+        get().fetchOpportunities();
+        throw error;
+      }
+      
+      if (data) {
+        console.log('Opportunity saved to database successfully:', data);
+        // Update with real data from database
+        set({ opportunities: get().opportunities.map(o => o.id === id ? data : o) });
+      }
     } catch (error) {
       console.error('Error updating opportunity:', error);
+      throw error;
     }
   },
 
@@ -741,6 +861,20 @@ export const useCRMStore = create<CRMStore>((set, get) => ({
       await get().fetchCompanies();
       await get().fetchContacts();
       await get().fetchOpportunities();
+
+      // Handle leads (localStorage)
+      if (data.leads) {
+        const existingLeads = get().leads;
+        const newLeads = data.leads.map(lead => ({
+          ...lead,
+          id: lead.id || Date.now().toString() + Math.random().toString(36).substr(2, 9),
+          created_at: lead.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }));
+        const updatedLeads = [...existingLeads, ...newLeads];
+        set({ leads: updatedLeads });
+        localStorage.setItem('leads', JSON.stringify(updatedLeads));
+      }
     } catch (error) {
       console.error('Error importing data:', error);
     } finally {

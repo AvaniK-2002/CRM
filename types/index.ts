@@ -18,12 +18,35 @@ export interface Company {
   industry?: string;
   website?: string;
   phone?: string;
-  address?: string;
+  address?: string | {
+    street?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    pincode?: string;
+  };
   city?: string;
   country?: string;
   logo_url?: string;
   created_at?: string;
   updated_at?: string;
+  
+  // Extended fields for the enhanced company form
+  placeOfOffice?: string;
+  headOffice?: string;
+  email?: string;
+  sector?: string;
+  poc?: {
+    name: string;
+    importance: string;
+  };
+  contacts?: {
+    name: string;
+    role?: string;
+    phone?: string;
+    email?: string;
+    importance?: string;
+  }[];
 }
 
 export interface Opportunity {
@@ -93,3 +116,38 @@ export interface Settings {
   created_at?: string;
   updated_at?: string;
 }
+
+export interface Competitor {
+  name: string;
+  strength: string;
+  weakness: string;
+  positionVsYou: string;
+  status: 'Winning' | 'Losing' | 'Equal';
+}
+export interface Lead {
+  id: string;
+  title?: string; // Keep for backward compatibility
+  name: string;
+  email?: string;
+  phone?: string;
+  company?: string | Company; // Can be string or Company object
+  position?: string;
+  source?: string;
+  value?: number;
+  priority: 'low' | 'medium' | 'high';
+  lead_status?: string; // Keep for backward compatibility
+  status: 'new' | 'contacted' | 'qualified' | 'proposal_sent' | 'negotiation' | 'won' | 'lost' | 'Cold' | 'Warm' | 'Hot' | 'Won' | 'Lost';
+  forecast?: string; // Add forecast field
+  notes?: string;
+  assigned_to?: string;
+  tags?: string[];
+  website?: string;
+  industry?: string;
+  budget?: number;
+  timeline?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+
+

@@ -1,31 +1,58 @@
-'use client';
+"use client";
 
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { Opportunity } from '@/types';
-import { useCRMStore } from '@/lib/store';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
+import { Opportunity } from '@/types';
 
 interface OpportunityDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  opportunity?: Opportunity;
+  onSubmit: (data: Omit<Opportunity, 'id' | 'created_at' | 'updated_at'>) => void;
+  opportunity?: Opportunity | null;
 }
 
-export function OpportunityDialog({ open, onOpenChange, opportunity }: OpportunityDialogProps) {
-  const companies = useCRMStore((state) => state.companies);
-  const contacts = useCRMStore((state) => state.contacts);
-  const settings = useCRMStore((state) => state.settings);
-  const addOpportunity = useCRMStore((state) => state.addOpportunity);
-  const updateOpportunity = useCRMStore((state) => state.updateOpportunity);
+const statusOptions = [
+  { value: 'lead', label: 'Lead' },
+  { value: 'qualified', label: 'Qualified' },
+  { value: 'proposal', label: 'Proposal' },
+  { value: 'negotiation', label: 'Negotiation' },
+  { value: 'won', label: 'Won' },
+  { value: 'lost', label: 'Lost' },
+];
 
-  const { register, handleSubmit, reset, setValue } = useForm({
-    defaultValues: opportunity || {
+const priorityOptions = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+];
+
+export function OpportunityDialog({ open, onOpenChange, onSubmit, opportunity }: OpportunityDialogProps) {
+  const form = useForm<Omit<Opportunity, 'id' | 'created_at' | 'updated_at'>>({
+    defaultValues: {
       title: '',
       company_id: '',
       contact_id: '',
@@ -34,180 +61,237 @@ export function OpportunityDialog({ open, onOpenChange, opportunity }: Opportuni
       status: 'lead',
       sector: '',
       priority: 'medium',
-      probability: 50,
+      probability: 0,
       close_date: '',
       owner: '',
       description: '',
     },
   });
 
+  const status = form.watch('status');
+
   useEffect(() => {
     if (opportunity) {
-      reset(opportunity);
-    }
-  }, [opportunity, reset]);
-
-  const onSubmit = async (data: any) => {
-    if (opportunity) {
-      await updateOpportunity(opportunity.id, data);
+      form.reset({
+        title: opportunity.title || '',
+        company_id: opportunity.company_id || '',
+        contact_id: opportunity.contact_id || '',
+        amount: opportunity.amount,
+        forecast_amount: opportunity.forecast_amount,
+        status: opportunity.status,
+        sector: opportunity.sector || '',
+        priority: opportunity.priority,
+        probability: opportunity.probability,
+        close_date: opportunity.close_date || '',
+        owner: opportunity.owner || '',
+        description: opportunity.description || '',
+      });
     } else {
-      await addOpportunity(data);
+      form.reset({
+        title: '',
+        company_id: '',
+        contact_id: '',
+        amount: 0,
+        forecast_amount: 0,
+        status: 'lead',
+        sector: '',
+        priority: 'medium',
+        probability: 0,
+        close_date: '',
+        owner: '',
+        description: '',
+      });
     }
-    reset();
-    onOpenChange(false);
+  }, [opportunity, form]);
+
+  const handleSubmit = (data: Omit<Opportunity, 'id' | 'created_at' | 'updated_at'>) => {
+    onSubmit(data);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{opportunity ? 'Edit Opportunity' : 'Add Opportunity'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="title">Title</Label>
-            <Input id="title" {...register('title', { required: true })} />
-          </div>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+            {/* Basic Fields */}
+            <FormField
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Title</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="company_id">Company</Label>
-              <Select
-                defaultValue={opportunity?.company_id}
-                onValueChange={(value) => setValue('company_id', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select company" />
-                </SelectTrigger>
-                <SelectContent>
-                  {companies.map((company) => (
-                    <SelectItem key={company.id} value={company.id}>
-                      {company.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            {/* Amounts */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="amount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Amount</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="number" onChange={(e) => field.onChange(Number(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="forecast_amount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Forecast Amount</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="number" onChange={(e) => field.onChange(Number(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="contact_id">Contact</Label>
-              <Select
-                defaultValue={opportunity?.contact_id}
-                onValueChange={(value) => setValue('contact_id', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select contact" />
-                </SelectTrigger>
-                <SelectContent>
-                  {contacts.map((contact) => (
-                    <SelectItem key={contact.id} value={contact.id}>
-                      {contact.first_name} {contact.last_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="amount">Amount</Label>
-              <Input id="amount" type="number" {...register('amount', { required: true })} />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="forecast_amount">Forecast Amount</Label>
-              <Input id="forecast_amount" type="number" {...register('forecast_amount')} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
-              <Select
-                defaultValue={opportunity?.status || 'lead'}
-                onValueChange={(value) => setValue('status', value as any)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="lead">Lead</SelectItem>
-                  <SelectItem value="qualified">Qualified</SelectItem>
-                  <SelectItem value="proposal">Proposal</SelectItem>
-                  <SelectItem value="negotiation">Negotiation</SelectItem>
-                  <SelectItem value="won">Won</SelectItem>
-                  <SelectItem value="lost">Lost</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="priority">Priority</Label>
-              <Select
-                defaultValue={opportunity?.priority || 'medium'}
-                onValueChange={(value) => setValue('priority', value as any)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                </SelectContent>
-              </Select>
+            {/* Status and Priority */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {statusOptions.map(option => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="priority"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Priority</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select priority" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {priorityOptions.map(option => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="probability">Probability (%)</Label>
-              <Input id="probability" type="number" min="0" max="100" {...register('probability')} />
+            {/* Other Fields */}
+            <FormField
+              control={form.control}
+              name="sector"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Sector</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="probability"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Probability (%)</FormLabel>
+                  <FormControl>
+                    <Input {...field} type="number" min="0" max="100" onChange={(e) => field.onChange(Number(e.target.value))} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="close_date"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Close Date</FormLabel>
+                  <FormControl>
+                    <Input {...field} type="date" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="owner"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Owner</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description</FormLabel>
+                  <FormControl>
+                    <Textarea {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="flex justify-end gap-4">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">{opportunity ? 'Update' : 'Create'}</Button>
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="sector">Sector</Label>
-              <Select
-                defaultValue={opportunity?.sector}
-                onValueChange={(value) => setValue('sector', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select sector" />
-                </SelectTrigger>
-                <SelectContent>
-                  {settings?.sectors.map((sector: string) => (
-                    <SelectItem key={sector} value={sector}>
-                      {sector}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="close_date">Close Date</Label>
-              <Input id="close_date" type="date" {...register('close_date')} />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="owner">Owner</Label>
-            <Input id="owner" {...register('owner')} />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea id="description" {...register('description')} />
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">{opportunity ? 'Update' : 'Create'}</Button>
-          </div>
-        </form>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

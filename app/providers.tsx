@@ -11,6 +11,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const fetchActivities = useCRMStore((state) => state.fetchActivities);
   const fetchExpenses = useCRMStore((state) => state.fetchExpenses);
   const fetchSettings = useCRMStore((state) => state.fetchSettings);
+  const fetchLeads = useCRMStore((state) => state.fetchLeads);
+  const subscribeToRealtime = useCRMStore((state) => state.subscribeToRealtime);
 
   useEffect(() => {
     fetchSettings();
@@ -18,7 +20,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     fetchCompanies();
     fetchOpportunities();
     fetchExpenses();
-  }, [fetchContacts, fetchCompanies, fetchOpportunities, fetchExpenses, fetchSettings]);
+    fetchLeads();
+    subscribeToRealtime();
+  }, [fetchContacts, fetchCompanies, fetchOpportunities, fetchExpenses, fetchSettings, fetchLeads, subscribeToRealtime]);
 
   return (
     <>

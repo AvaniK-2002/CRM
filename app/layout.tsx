@@ -1,8 +1,7 @@
 import './globals.css';
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
-import { ResponsiveLayout } from '@/components/layout/responsive-layout';
-import { Providers } from './providers';
+import ClientProviders from './client-providers';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -19,11 +18,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={inter.className}>
-        <Providers>
-          <ResponsiveLayout>
-            {children}
-          </ResponsiveLayout>
-        </Providers>
+        <ClientProviders>
+          {children}
+        </ClientProviders>
       </body>
     </html>
   );

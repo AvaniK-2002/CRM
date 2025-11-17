@@ -1,12 +1,13 @@
 'use client';
 
-import { Search, Bell, Menu, Plus } from 'lucide-react';
+import { Search, Bell, Menu, Plus, LogOut, User, Settings } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Badge } from '@/components/ui/badge';
 import { useCRMStore } from '@/lib/store';
+import { useAuth } from '@/lib/auth-context';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -20,11 +21,27 @@ export function Header({ onMenuClick }: HeaderProps) {
   const companies = useCRMStore((state) => state.companies);
   const opportunities = useCRMStore((state) => state.opportunities);
   const activities = useCRMStore((state) => state.activities);
+  const { user, signOut } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [notificationCount, setNotificationCount] = useState(0);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const router = useRouter();
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    try {
+      await signOut();
+      router.push('/auth/login');
+    } catch (error) {
+      console.error('Error signing out:', error);
+    } finally {
+      setIsSigningOut(false);
+      setIsUserMenuOpen(false);
+    }
+  };
 
   // Calculate notification count based on today's activities and high-priority opportunities
   useEffect(() => {
@@ -108,7 +125,7 @@ export function Header({ onMenuClick }: HeaderProps) {
         results.push({
           type: 'opportunity',
           title: opportunity.title,
-          subtitle: `$${opportunity.amount?.toLocaleString()} • ${opportunity.status}`,
+          subtitle: `₹${opportunity.amount?.toLocaleString()} • ${opportunity.status}`,
           id: opportunity.id,
           icon: '🎯'
         });
@@ -258,7 +275,7 @@ export function Header({ onMenuClick }: HeaderProps) {
                       <div className="flex-1 min-w-0">
                         <div className="font-medium truncate">{opportunity.title}</div>
                         <div className="text-sm text-muted-foreground">
-                          ${opportunity.amount?.toLocaleString()} • {opportunity.status}
+                          ₹{opportunity.amount?.toLocaleString()} • {opportunity.status}
                         </div>
                       </div>
                     </div>
@@ -269,11 +286,57 @@ export function Header({ onMenuClick }: HeaderProps) {
           </PopoverContent>
         </Popover>
 
-        {/* User Avatar */}
-        <Avatar className="h-8 w-8 sm:h-9 sm:w-9">
-          <AvatarImage src={settings?.user_avatar} />
-          <AvatarFallback>{settings?.user_name?.[0] || 'U'}</AvatarFallback>
-        </Avatar>
+        {/* User Menu */}
+        <Popover open={isUserMenuOpen} onOpenChange={setIsUserMenuOpen}>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" className="relative h-8 w-8 sm:h-9 sm:w-9 p-0">
+              <Avatar className="h-8 w-8 sm:h-9 sm:w-9">
+                <AvatarImage src={user?.user_metadata?.avatar_url || settings?.user_avatar} />
+                <AvatarFallback>{user?.email?.[0]?.toUpperCase() || settings?.user_name?.[0] || 'U'}</AvatarFallback>
+              </Avatar>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-64 p-0" align="end">
+            <div className="p-4 border-b">
+              <div className="flex items-center gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={user?.user_metadata?.avatar_url || settings?.user_avatar} />
+                  <AvatarFallback>{user?.email?.[0]?.toUpperCase() || settings?.user_name?.[0] || 'U'}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">
+                    {user?.user_metadata?.full_name || user?.email || 'User'}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {user?.email}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="p-1">
+              <Button
+                variant="ghost"
+                className="w-full justify-start gap-2 h-8 px-2"
+                onClick={() => {
+                  setIsUserMenuOpen(false);
+                  router.push('/settings');
+                }}
+              >
+                <Settings className="h-4 w-4" />
+                Settings
+              </Button>
+              <Button
+                variant="ghost"
+                className="w-full justify-start gap-2 h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                onClick={handleSignOut}
+                disabled={isSigningOut}
+              >
+                <LogOut className="h-4 w-4" />
+                {isSigningOut ? 'Signing out...' : 'Sign out'}
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
     </header>
   );

@@ -50,7 +50,7 @@ export default function ExpensesPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">${totalExpenses.toLocaleString()}</div>
+            <div className="text-xl sm:text-2xl font-bold">₹{totalExpenses.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">{expenses.length} transactions</p>
           </CardContent>
         </Card>
@@ -62,7 +62,7 @@ export default function ExpensesPage() {
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">
-              ${expenses.length > 0 ? (totalExpenses / expenses.length).toFixed(2) : 0}
+              ₹{expenses.length > 0 ? (totalExpenses / expenses.length).toFixed(2) : 0}
             </div>
             <p className="text-xs text-muted-foreground">Per transaction</p>
           </CardContent>
@@ -75,7 +75,7 @@ export default function ExpensesPage() {
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">
-              ${thisMonthExpenses.toLocaleString()}
+              ₹{thisMonthExpenses.toLocaleString()}
             </div>
             <p className="text-xs text-muted-foreground">Current period</p>
           </CardContent>

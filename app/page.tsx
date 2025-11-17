@@ -2,19 +2,19 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCRMStore } from '@/lib/store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { 
-  CheckCircle, 
-  AlertCircle, 
-  XCircle, 
+import {
+  CheckCircle,
+  AlertCircle,
+  XCircle,
   Eye,
   TrendingUp,
   Clock,
   Target,
   Users,
-  Activity
+  Activity,
+  Loader2
 } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 
@@ -26,54 +26,172 @@ import { WidgetsSection, FoodTravelExpenses, PipelineStageDistribution } from '@
 import { ScheduleSection } from '@/components/dashboard/schedule-section';
 import { QuickViewPanels } from '@/components/dashboard/quick-view-panels';
 
+import { useOpportunities } from '@/hooks/use-opportunities';
+import { useActivities } from '@/hooks/use-activities';
+import { supabase } from '@/lib/supabase';
+import { Contact, Company, Expense } from '@/types';
+
 export default function Dashboard() {
   const router = useRouter();
-  const opportunities = useCRMStore((state) => state.opportunities);
-  const activities = useCRMStore((state) => state.activities);
-  const expenses = useCRMStore((state) => state.expenses);
-  const contacts = useCRMStore((state) => state.contacts);
-  const companies = useCRMStore((state) => state.companies);
-  const subscribeToRealtime = useCRMStore((state) => state.subscribeToRealtime);
+  const { opportunities, loading: opportunitiesLoading, error: opportunitiesError } = useOpportunities();
+  const { activities, loading: activitiesLoading, error: activitiesError } = useActivities();
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [animateCards, setAnimateCards] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [notifications, setNotifications] = useState(0);
 
+  // Fetch additional data and set up real-time subscriptions
   useEffect(() => {
+    let isMounted = true;
+
+    async function fetchAdditionalData() {
+      try {
+        // Fetch expenses
+        const { data: expensesData } = await supabase
+          .from('expenses')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        // Fetch contacts
+        const { data: contactsData } = await supabase
+          .from('contacts')
+          .select(`
+            *,
+            company:companies(id, name)
+          `)
+          .order('created_at', { ascending: false });
+
+        // Fetch companies
+        const { data: companiesData } = await supabase
+          .from('companies')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (isMounted) {
+          setExpenses(expensesData || []);
+          setContacts(contactsData || []);
+          setCompanies(companiesData || []);
+          setLastUpdated(new Date());
+          setLoading(false);
+        }
+      } catch (error) {
+        console.error('Error fetching additional data:', error);
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchAdditionalData();
+
     // Set up real-time subscriptions
-    subscribeToRealtime();
-    setLastUpdated(new Date());
-    
+    const expensesSubscription = supabase
+      .channel('expenses_changes')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'expenses'
+      }, (payload) => {
+        if (payload.eventType === 'INSERT') {
+          setExpenses(prev => [payload.new as Expense, ...prev]);
+        } else if (payload.eventType === 'UPDATE') {
+          setExpenses(prev =>
+            prev.map(expense =>
+              expense.id === payload.new.id ? payload.new as Expense : expense
+            )
+          );
+        } else if (payload.eventType === 'DELETE') {
+          setExpenses(prev => prev.filter(expense => expense.id !== payload.old.id));
+        }
+      })
+      .subscribe();
+
+    const contactsSubscription = supabase
+      .channel('contacts_changes')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'contacts'
+      }, (payload) => {
+        if (payload.eventType === 'INSERT') {
+          setContacts(prev => [payload.new as Contact, ...prev]);
+        } else if (payload.eventType === 'UPDATE') {
+          setContacts(prev =>
+            prev.map(contact =>
+              contact.id === payload.new.id ? payload.new as Contact : contact
+            )
+          );
+        } else if (payload.eventType === 'DELETE') {
+          setContacts(prev => prev.filter(contact => contact.id !== payload.old.id));
+        }
+      })
+      .subscribe();
+
+    const companiesSubscription = supabase
+      .channel('companies_changes')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'companies'
+      }, (payload) => {
+        if (payload.eventType === 'INSERT') {
+          setCompanies(prev => [payload.new as Company, ...prev]);
+        } else if (payload.eventType === 'UPDATE') {
+          setCompanies(prev =>
+            prev.map(company =>
+              company.id === payload.new.id ? payload.new as Company : company
+            )
+          );
+        } else if (payload.eventType === 'DELETE') {
+          setCompanies(prev => prev.filter(company => company.id !== payload.old.id));
+        }
+      })
+      .subscribe();
+
     // Trigger card animations
     const timer = setTimeout(() => setAnimateCards(true), 100);
-    return () => clearTimeout(timer);
-  }, [subscribeToRealtime]);
+
+    return () => {
+      isMounted = false;
+      expensesSubscription.unsubscribe();
+      contactsSubscription.unsubscribe();
+      companiesSubscription.unsubscribe();
+      clearTimeout(timer);
+    };
+  }, []);
 
   const handleRefresh = () => {
     setRefreshing(true);
     setTimeout(() => {
-      subscribeToRealtime();
       setLastUpdated(new Date());
       setRefreshing(false);
     }, 1000);
   };
 
-  // Enhanced metrics calculations
+  // Enhanced metrics calculations - handle loading states gracefully
   const metrics = useMemo(() => {
-    const totalOpportunities = opportunities.length;
-    const wonOpportunities = opportunities.filter(o => o.status === 'won').length;
-    const lostOpportunities = opportunities.filter(o => o.status === 'lost').length;
-    const qualifiedOpportunities = opportunities.filter(o => ['qualified', 'proposal', 'negotiation'].includes(o.status)).length;
+    // Use default values when data is loading
+    const opportunitiesList = opportunities || [];
+    const expensesList = expenses || [];
     
-    const totalRevenue = opportunities.filter(o => o.status === 'won').reduce((sum, o) => sum + Number(o.amount), 0);
-    const forecastRevenue = opportunities.filter(o => !['won', 'lost'].includes(o.status)).reduce((sum, o) => sum + Number(o.forecast_amount || o.amount), 0);
+    const totalOpportunities = opportunitiesList.length;
+    const wonOpportunities = opportunitiesList.filter(o => o.status === 'won').length;
+    const lostOpportunities = opportunitiesList.filter(o => o.status === 'lost').length;
+    const qualifiedOpportunities = opportunitiesList.filter(o => ['qualified', 'proposal', 'negotiation'].includes(o.status)).length;
+    
+    const totalRevenue = opportunitiesList.filter(o => o.status === 'won').reduce((sum, o) => sum + Number(o.amount || 0), 0);
+    const forecastRevenue = opportunitiesList.filter(o => !['won', 'lost'].includes(o.status)).reduce((sum, o) => sum + Number(o.forecast_amount || o.amount || 0), 0);
     
     const winRate = totalOpportunities > 0 ? (wonOpportunities / totalOpportunities) * 100 : 0;
     const conversionRate = qualifiedOpportunities > 0 ? (wonOpportunities / qualifiedOpportunities) * 100 : 0;
     const avgDealSize = wonOpportunities > 0 ? totalRevenue / wonOpportunities : 0;
     
-    const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+    const totalExpenses = expensesList.reduce((sum, e) => sum + Number(e.amount || 0), 0);
     const profitMargin = totalRevenue > 0 ? ((totalRevenue - totalExpenses) / totalRevenue) * 100 : 0;
     
     return {
@@ -87,9 +205,10 @@ export default function Dashboard() {
       conversionRate,
       avgDealSize,
       totalExpenses,
-      profitMargin
+      profitMargin,
+      isLoading: opportunitiesLoading || activitiesLoading || loading
     };
-  }, [opportunities, expenses]);
+  }, [opportunities, expenses, opportunitiesLoading, activitiesLoading, loading]);
 
   // Enhanced pipeline data
   const pipelineData = useMemo(() => [
@@ -206,6 +325,26 @@ export default function Dashboard() {
     router.push('/opportunities');
   };
 
+  // Show dashboard immediately after authentication - data loads in background
+  // This ensures immediate redirect after successful login
+  const hasCriticalError = opportunitiesError || activitiesError;
+  
+  if (hasCriticalError) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center text-red-600">
+          <p>Error loading dashboard: {opportunitiesError || activitiesError}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-4 px-4 py-2 border rounded hover:bg-gray-50"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 p-4 sm:p-6">
       {/* Header */}
@@ -251,9 +390,9 @@ export default function Dashboard() {
 
       {/* Today's Overview */}
       <TodaysOverview
-        activities={activities}
-        opportunities={opportunities}
-        contacts={contacts}
+        activities={activities || []}
+        opportunities={opportunities || []}
+        contacts={contacts || []}
       />
 
       {/* Charts Section */}
@@ -265,10 +404,10 @@ export default function Dashboard() {
 
       {/* Widgets Section */}
       <WidgetsSection
-        opportunities={opportunities}
-        expenses={expenses}
-        contacts={contacts}
-        companies={companies}
+        opportunities={opportunities || []}
+        expenses={expenses || []}
+        contacts={contacts || []}
+        companies={companies || []}
       />
 
       {/* Advanced Metrics Section */}
@@ -288,15 +427,15 @@ export default function Dashboard() {
 
       {/* Quick View Panels */}
       <QuickViewPanels
-        contacts={contacts}
-        opportunities={opportunities}
+        contacts={contacts || []}
+        opportunities={opportunities || []}
         onNavigateToLeads={handleNavigateToLeads}
         onNavigateToContacts={handleNavigateToContacts}
         onNavigateToOpportunities={handleNavigateToOpportunities}
       />
 
       {/* Leads Summary */}
-      <LeadsSummary opportunities={opportunities} />
+      <LeadsSummary opportunities={opportunities || []} />
 
       {/* Recent Activities & Top Opportunities */}
       <div className="grid gap-6 lg:grid-cols-2">
@@ -376,7 +515,7 @@ export default function Dashboard() {
                       </div>
                     </div>
                     <div className="text-right ml-2">
-                      <p className="text-sm font-bold text-green-600">${Number(opp.amount).toLocaleString()}</p>
+                      <p className="text-sm font-bold text-green-600">₹{Number(opp.amount).toLocaleString()}</p>
                       <div className="flex items-center gap-1">
                         <div className="w-8 h-1 bg-gray-200 rounded-full">
                           <div 

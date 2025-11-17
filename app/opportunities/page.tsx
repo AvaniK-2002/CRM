@@ -1,78 +1,153 @@
 'use client';
 
 import { useState } from 'react';
-import { useCRMStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Plus, Search, LayoutGrid, Table } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { OpportunityTable } from '@/components/opportunities/opportunity-table';
-import { OpportunityKanban } from '@/components/opportunities/opportunity-kanban';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { OpportunityDialog } from '@/components/opportunities/opportunity-dialog';
+import { Opportunity } from '@/types';
+import { Pencil, Trash2 } from 'lucide-react';
+import { useOpportunities } from '@/hooks/use-opportunities';
+import { Loader2 } from 'lucide-react';
 
 export default function OpportunitiesPage() {
-  const [search, setSearch] = useState('');
+  const { opportunities, loading, error, addOpportunity, updateOpportunity, deleteOpportunity } = useOpportunities();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const opportunities = useCRMStore((state) => state.opportunities);
+  const [editingOpportunity, setEditingOpportunity] = useState<Opportunity | null>(null);
 
-  const filteredOpportunities = opportunities.filter(
-    (opp) =>
-      opp.title.toLowerCase().includes(search.toLowerCase()) ||
-      opp.company?.name.toLowerCase().includes(search.toLowerCase()) ||
-      opp.sector?.toLowerCase().includes(search.toLowerCase())
-  );
+  const handleAddOpportunity = async (data: Omit<Opportunity, 'id' | 'created_at' | 'updated_at'>) => {
+    try {
+      await addOpportunity(data);
+      setDialogOpen(false);
+    } catch (err) {
+      console.error('Failed to add opportunity:', err);
+    }
+  };
+
+  const handleUpdateOpportunity = async (id: string, data: Omit<Opportunity, 'id' | 'created_at' | 'updated_at'>) => {
+    try {
+      await updateOpportunity(id, data);
+      setDialogOpen(false);
+      setEditingOpportunity(null);
+    } catch (err) {
+      console.error('Failed to update opportunity:', err);
+    }
+  };
+
+  const handleDeleteOpportunity = async (id: string) => {
+    if (window.confirm('Are you sure you want to delete this opportunity?')) {
+      try {
+        await deleteOpportunity(id);
+      } catch (err) {
+        console.error('Failed to delete opportunity:', err);
+      }
+    }
+  };
+
+  const openAddDialog = () => {
+    setEditingOpportunity(null);
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (opportunity: Opportunity) => {
+    setEditingOpportunity(opportunity);
+    setDialogOpen(true);
+  };
+
+  const handleDialogSubmit = (data: Omit<Opportunity, 'id' | 'created_at' | 'updated_at'>) => {
+    if (editingOpportunity) {
+      handleUpdateOpportunity(editingOpportunity.id, data);
+    } else {
+      handleAddOpportunity(data);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin" />
+          <span className="ml-2">Loading opportunities...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="text-center text-red-600">
+          <p>Error loading opportunities: {error}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Header Section */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Opportunities</h1>
-          <p className="text-muted-foreground text-sm sm:text-base">Track and manage your sales pipeline</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)} className="w-full sm:w-auto">
-          <Plus className="mr-2 h-4 w-4" />
-          <span className="hidden sm:inline">Add Opportunity</span>
-          <span className="sm:hidden">Add</span>
-        </Button>
-      </div>
+    <div className="container mx-auto p-6">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Opportunities</CardTitle>
+          <Button onClick={openAddDialog}>Add Opportunity</Button>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Opportunity Name</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Close Date</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {opportunities.map(opportunity => (
+                <TableRow key={opportunity.id}>
+                  <TableCell>{opportunity.title}</TableCell>
+                  <TableCell>₹{Number(opportunity.amount).toLocaleString()}</TableCell>
+                  <TableCell>{opportunity.status}</TableCell>
+                  <TableCell>{opportunity.priority}</TableCell>
+                  <TableCell>{opportunity.close_date || '-'}</TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditDialog(opportunity)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteOpportunity(opportunity.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {opportunities.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground">
+                    No opportunities found. Add your first opportunity.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
-      {/* Search Section */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search opportunities..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-10"
-        />
-      </div>
-
-      {/* View Toggle Tabs */}
-      <Tabs defaultValue="kanban" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-2 sm:w-auto">
-          <TabsTrigger value="kanban" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
-            <LayoutGrid className="h-3 w-3 sm:h-4 sm:w-4" />
-            <span className="hidden sm:inline">Kanban View</span>
-            <span className="sm:hidden">Kanban</span>
-          </TabsTrigger>
-          <TabsTrigger value="table" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
-            <Table className="h-3 w-3 sm:h-4 sm:w-4" />
-            <span className="hidden sm:inline">Table View</span>
-            <span className="sm:hidden">Table</span>
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="kanban">
-          <OpportunityKanban opportunities={filteredOpportunities} />
-        </TabsContent>
-
-        <TabsContent value="table">
-          <OpportunityTable opportunities={filteredOpportunities} />
-        </TabsContent>
-      </Tabs>
-
-      <OpportunityDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+      <OpportunityDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        onSubmit={handleDialogSubmit}
+        opportunity={editingOpportunity}
+      />
     </div>
   );
 }

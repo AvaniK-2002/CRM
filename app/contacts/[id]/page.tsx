@@ -229,7 +229,7 @@ export default function ContactDetailsPage() {
             <div className="flex items-center justify-between">
               <span className="text-sm">Total Pipeline</span>
               <span className="text-sm font-medium">
-                ${contactOpportunities.reduce((sum, opp) => sum + opp.forecast_amount, 0).toLocaleString()}
+                ₹{contactOpportunities.reduce((sum, opp) => sum + opp.forecast_amount, 0).toLocaleString()}
               </span>
             </div>
           </CardContent>
@@ -287,11 +287,11 @@ export default function ContactDetailsPage() {
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
                       <div>
                         <span className="text-muted-foreground">Amount:</span>
-                        <div className="font-medium">${opportunity.amount.toLocaleString()}</div>
+                        <div className="font-medium">₹{opportunity.amount.toLocaleString()}</div>
                       </div>
                       <div>
                         <span className="text-muted-foreground">Forecast:</span>
-                        <div className="font-medium">${opportunity.forecast_amount.toLocaleString()}</div>
+                        <div className="font-medium">₹{opportunity.forecast_amount.toLocaleString()}</div>
                       </div>
                       <div>
                         <span className="text-muted-foreground">Probability:</span>

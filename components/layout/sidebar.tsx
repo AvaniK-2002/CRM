@@ -74,6 +74,13 @@ const navigation = [
     getStatus: () => 'default' as const
   },
   {
+    name: 'Leads',
+    href: '/leads',
+    icon: Target,
+    getCount: (store: any) => store.contacts.length,
+    getStatus: () => 'default' as const
+  },
+  {
     name: 'Import Data',
     href: '/import',
     icon: Upload,
@@ -183,7 +190,7 @@ export function Sidebar({ mobileMenuOpen, onMobileMenuChange }: SidebarProps) {
           <div className="flex items-center gap-1">
             <div className="h-2 w-2 rounded-full bg-green-500"></div>
             <span className="text-muted-foreground">
-              ${store.opportunities.filter((o: any) => o.status === 'won').reduce((sum: number, o: any) => sum + o.amount, 0).toLocaleString()} won
+              ₹{store.opportunities.filter((o: any) => o.status === 'won').reduce((sum: number, o: any) => sum + o.amount, 0).toLocaleString()} won
             </span>
           </div>
         </div>
